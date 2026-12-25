@@ -1,23 +1,3 @@
-/*
- * 模拟抖音评论系统 —— 多叉树（N-ary Tree）应用
- *
- * 主要功能：
- *   1. 添加主评论、添加回复（回复可以继续被回复）
- *   2. 以树形结构显示所有评论（前序遍历）
- *   3. 按评论 ID 查找、按作者查找
- *   4. 删除评论及其所有子评论（后序级联删除）
- *   5. 点赞、统计评论数量、主评论数量、平均回复数、树深度
- *
- * 说明：
- *   - 整个系统是一个“森林”，每个主评论是一棵多叉树的根。
- *   - 主评论 depth = 0；回复的 depth 为其父评论 depth + 1。
- *   - MAX_DEPTH 为允许的最大嵌套深度，depth 达到 MAX_DEPTH 的评论不能再被回复。
- *   - 所有 malloc / realloc 均检查返回值；删除评论时递归释放整棵子树。
- *
- * 编译：
- *   gcc -std=c11 -Wall -Wextra -Wpedantic -O2 comment_system.c -o comment_system
- */
-
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
@@ -30,30 +10,27 @@
 #define MAX_DEPTH 3
 #define INIT_CHILDREN_CAPACITY 4
 
-/* 评论节点（多叉树节点） */
 typedef struct CommentNode {
-    int id;                          /* 评论 ID（唯一标识） */
-    char content[MAX_CONTENT_LEN];   /* 评论内容 */
-    char author[MAX_AUTHOR_LEN];     /* 作者名称 */
-    time_t timestamp;                /* 发布时间戳 */
-    int likeCount;                   /* 点赞数 */
+    int id;
+    char content[MAX_CONTENT_LEN];
+    char author[MAX_AUTHOR_LEN];
+    time_t timestamp;
+    int likeCount;
 
-    struct CommentNode *parent;      /* 父评论；NULL 表示主评论 */
-    struct CommentNode **children;   /* 子评论指针数组（动态分配） */
-    int childCount;                  /* 当前子评论数量 */
-    int childCapacity;               /* 子评论数组容量 */
-    int depth;                       /* 嵌套深度，主评论为 0 */
+    struct CommentNode *parent;
+    struct CommentNode **children;
+    int childCount;
+    int childCapacity;
+    int depth;
 } CommentNode;
 
-/* 评论系统（管理所有主评论组成的森林） */
 typedef struct {
-    CommentNode **rootComments;      /* 主评论数组 */
-    int rootCount;                   /* 主评论数量 */
-    int rootCapacity;                /* 主评论数组容量 */
-    int nextId;                      /* 下一个可用的评论 ID */
+    CommentNode **rootComments;
+    int rootCount;
+    int rootCapacity;
+    int nextId;
 } CommentSystem;
 
-/* 对外函数声明（便于阅读，也方便单元测试直接调用） */
 CommentNode *createCommentNode(int id, const char *content, const char *author);
 void initCommentSystem(CommentSystem *system);
 int addRootComment(CommentSystem *system, CommentNode *comment);
@@ -77,11 +54,6 @@ void showMainMenu(void);
 void showSearchMenu(void);
 void freeCommentSystem(CommentSystem *system);
 
-/* ------------------------------------------------------------------ */
-/* 基础辅助函数                                                        */
-/* ------------------------------------------------------------------ */
-
-/* 安全的字符串复制：总会写入字符串结束符 */
 static void copyString(char *dest, int capacity, const char *source)
 {
     if (dest == NULL || capacity <= 0) {
@@ -94,9 +66,6 @@ static void copyString(char *dest, int capacity, const char *source)
     dest[capacity - 1] = '\0';
 }
 
-/* 读取一行输入并去掉末尾的换行符。
- * 返回 0 表示到达文件末尾（EOF），返回 1 表示读到了一行。
- * 若一行超过缓冲区大小，则丢弃多出的字符并通过 tooLong 提醒调用者。 */
 static int readInputLine(char *buffer, size_t size, int *tooLong)
 {
     size_t length;
@@ -129,10 +98,9 @@ static int readInputLine(char *buffer, size_t size, int *tooLong)
         return 1;
     }
 
-    /* 缓冲区已满但还没有遇到换行符：把当前行剩余部分读掉。 */
     ch = getchar();
     if (ch == EOF) {
-        return 1;                    /* 最后一行没有结尾换行符，仍然是完整的一行 */
+        return 1;
     }
     if (tooLong != NULL) {
         *tooLong = 1;
@@ -144,7 +112,7 @@ static int readInputLine(char *buffer, size_t size, int *tooLong)
 }
 
 #ifndef COMMENT_SYSTEM_TEST
-/* 读取一个整数行。返回 0 表示 EOF，返回 -1 表示输入不是合法整数。 */
+
 static int readIntLine(int *value)
 {
     char line[128];
@@ -177,9 +145,8 @@ static int readIntLine(int *value)
     *value = (int)number;
     return 1;
 }
-#endif /* COMMENT_SYSTEM_TEST */
+#endif
 
-/* 打印一条评论（不含其子评论） */
 static void printCommentLine(const CommentNode *node, int indent)
 {
     int i;
@@ -194,7 +161,6 @@ static void printCommentLine(const CommentNode *node, int indent)
            node->author, node->content, node->likeCount, node->id);
 }
 
-/* 调整子树中每个节点的深度（用于把一棵子树从父节点上摘下） */
 static void adjustSubtreeDepth(CommentNode *node, int delta)
 {
     int i;
@@ -208,11 +174,6 @@ static void adjustSubtreeDepth(CommentNode *node, int delta)
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* 树的基本操作                                                        */
-/* ------------------------------------------------------------------ */
-
-/* 创建新的评论节点（不挂接到树上） */
 CommentNode *createCommentNode(int id, const char *content, const char *author)
 {
     CommentNode *node = (CommentNode *)malloc(sizeof(CommentNode));
@@ -235,7 +196,6 @@ CommentNode *createCommentNode(int id, const char *content, const char *author)
     return node;
 }
 
-/* 初始化评论系统 */
 void initCommentSystem(CommentSystem *system)
 {
     if (system == NULL) {
@@ -247,7 +207,6 @@ void initCommentSystem(CommentSystem *system)
     system->nextId = 1;
 }
 
-/* 添加主评论（把一棵新树的根放入森林） */
 int addRootComment(CommentSystem *system, CommentNode *comment)
 {
     int newCapacity;
@@ -291,7 +250,6 @@ int addRootComment(CommentSystem *system, CommentNode *comment)
     return 1;
 }
 
-/* 添加回复：把 reply 挂到 parent 的 children 数组末尾 */
 int addReply(CommentNode *parent, CommentNode *reply)
 {
     int newCapacity;
@@ -340,7 +298,6 @@ int addReply(CommentNode *parent, CommentNode *reply)
     return 1;
 }
 
-/* 释放整个评论系统：递归删除所有树并释放主评论数组。可安全地用于空系统。 */
 void freeCommentSystem(CommentSystem *system)
 {
     int i;
@@ -358,11 +315,6 @@ void freeCommentSystem(CommentSystem *system)
     system->nextId = 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* 遍历操作                                                            */
-/* ------------------------------------------------------------------ */
-
-/* 前序遍历：先显示当前评论，再递归显示其所有子评论 */
 void displayComment(CommentNode *node, int indent)
 {
     int i;
@@ -376,7 +328,6 @@ void displayComment(CommentNode *node, int indent)
     }
 }
 
-/* 后序遍历：先访问所有子节点，最后访问当前节点 */
 void postOrderTraverse(CommentNode *node, void (*visit)(CommentNode *))
 {
     int i;
@@ -390,7 +341,6 @@ void postOrderTraverse(CommentNode *node, void (*visit)(CommentNode *))
     visit(node);
 }
 
-/* 显示系统中所有主评论及其回复 */
 void displayAllComments(CommentSystem *system)
 {
     int i;
@@ -411,11 +361,6 @@ void displayAllComments(CommentSystem *system)
     printf("\n==============================\n\n");
 }
 
-/* ------------------------------------------------------------------ */
-/* 查找操作                                                            */
-/* ------------------------------------------------------------------ */
-
-/* 在以 root 为根的子树中按 ID 查找（深度优先搜索） */
 CommentNode *findCommentById(CommentNode *root, int id)
 {
     int i;
@@ -435,7 +380,6 @@ CommentNode *findCommentById(CommentNode *root, int id)
     return NULL;
 }
 
-/* 在整个评论系统（所有树）中按 ID 查找 */
 CommentNode *findCommentInSystem(CommentSystem *system, int id)
 {
     int i;
@@ -452,8 +396,6 @@ CommentNode *findCommentInSystem(CommentSystem *system, int id)
     return NULL;
 }
 
-/* 查找某个作者的所有评论，把节点指针依次放入 results。
- * *count 为当前已收集的数量；最多收集 maxResults 条。 */
 void findCommentsByAuthor(CommentNode *root, const char *author,
                           CommentNode **results, int *count, int maxResults)
 {
@@ -472,12 +414,6 @@ void findCommentsByAuthor(CommentNode *root, const char *author,
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* 删除操作                                                            */
-/* ------------------------------------------------------------------ */
-
-/* 从 parent 的 children 数组中移除 child（不释放内存）。
- * 移除后 child 成为一棵独立的子树，因此把它的深度修正为从 0 开始。 */
 void removeFromParent(CommentNode *parent, CommentNode *child)
 {
     int index = -1;
@@ -510,8 +446,6 @@ void removeFromParent(CommentNode *parent, CommentNode *child)
     }
 }
 
-/* 级联删除：释放 node 及其所有后代节点。
- * 先让 node 与其父节点断开，再从最后一个子节点开始逐个删除。 */
 void deleteComment(CommentNode *node)
 {
     if (node == NULL) {
@@ -531,7 +465,6 @@ void deleteComment(CommentNode *node)
     free(node);
 }
 
-/* 从系统中删除指定 ID 的评论及其所有子评论。成功返回 1，未找到返回 0。 */
 int deleteCommentFromSystem(CommentSystem *system, int id)
 {
     CommentNode *target;
@@ -570,11 +503,6 @@ int deleteCommentFromSystem(CommentSystem *system, int id)
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/* 统计与辅助功能                                                      */
-/* ------------------------------------------------------------------ */
-
-/* 统计以 root 为根的子树中的节点总数 */
 int countAllComments(CommentNode *root)
 {
     int count = 1;
@@ -589,7 +517,6 @@ int countAllComments(CommentNode *root)
     return count;
 }
 
-/* 统计整个系统的评论总数 */
 int countTotalComments(CommentSystem *system)
 {
     int total = 0;
@@ -604,7 +531,6 @@ int countTotalComments(CommentSystem *system)
     return total;
 }
 
-/* 计算以 root 为根的树的层数（只有一个节点时为 1，空树为 0） */
 int getTreeDepth(CommentNode *root)
 {
     int maxChildDepth = 0;
@@ -622,7 +548,6 @@ int getTreeDepth(CommentNode *root)
     return 1 + maxChildDepth;
 }
 
-/* 给评论点赞 */
 void likeComment(CommentNode *comment)
 {
     if (comment == NULL) {
@@ -633,7 +558,6 @@ void likeComment(CommentNode *comment)
     printf("评论 %d 点赞成功！当前点赞数：%d\n", comment->id, comment->likeCount);
 }
 
-/* 从标准输入读取一条评论的内容和作者；遇到 EOF 时返回空字符串。 */
 void inputCommentInfo(char *content, char *author)
 {
     int tooLong = 0;
@@ -679,10 +603,6 @@ void inputCommentInfo(char *content, char *author)
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* 菜单与界面（单元测试包含本文件时可用 COMMENT_SYSTEM_TEST 跳过）     */
-/* ------------------------------------------------------------------ */
-
 void showMainMenu(void)
 {
     printf("\n========== 评论系统 ==========\n");
@@ -710,7 +630,6 @@ void showSearchMenu(void)
 
 #ifndef COMMENT_SYSTEM_TEST
 
-/* 按作者查找：先收集所有匹配节点，再逐条显示（每个匹配只显示一次） */
 static void searchByAuthor(CommentSystem *system, const char *author)
 {
     int total = countTotalComments(system);
@@ -741,7 +660,6 @@ static void searchByAuthor(CommentSystem *system, const char *author)
     free(results);
 }
 
-/* 查找子菜单循环 */
 static void searchMenuLoop(CommentSystem *system)
 {
     int subChoice;
@@ -882,7 +800,7 @@ int main(void)
                 if (addReply(parent, newReply)) {
                     system.nextId++;
                 } else {
-                    /* 添加失败的节点还没有挂到树上，直接释放，避免内存泄漏。 */
+
                     deleteComment(newReply);
                 }
                 break;
@@ -957,4 +875,4 @@ int main(void)
     return 0;
 }
 
-#endif /* COMMENT_SYSTEM_TEST */
+#endif
