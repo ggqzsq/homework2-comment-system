@@ -1,10 +1,3 @@
-/*
- * 评论系统单元测试
- *
- * 直接包含被测试的源文件，并通过 COMMENT_SYSTEM_TEST 跳过交互式 main，
- * 这样可以在不修改生产代码接口的前提下测试所有核心函数。
- */
-
 #define COMMENT_SYSTEM_TEST
 #include "../comments/comment_system.c"
 
@@ -98,7 +91,6 @@ static void testAddRoots(void)
         CHECK(system.rootComments[i] == roots[i]);
     }
 
-    /* 同一节点不能被重复加入主评论数组。 */
     CHECK(addRootComment(&system, roots[0]) == 0);
     CHECK(system.rootCount == 6);
 
@@ -152,7 +144,6 @@ static void testRepliesAndDepthLimit(void)
     CHECK(tooDeep->depth == 0);
     deleteComment(tooDeep);
 
-    /* 已挂接的节点不能重复挂接，也不能通过挂接自己形成环。 */
     CHECK(addReply(root, d1) == 0);
     CHECK(addReply(d1, root) == 0);
     CHECK(root->parent == NULL);
@@ -270,7 +261,6 @@ static void testRemoveFromParent(void)
     CHECK(findCommentInSystem(&system, 3) == NULL);
     CHECK(countTotalComments(&system) == 2);
 
-    /* 被摘下的子树可以独立释放；重新挂接也合法。 */
     CHECK(addReply(r, c) == 1);
     CHECK(c->parent == r);
     CHECK(c->depth == 1);
@@ -308,14 +298,12 @@ static void testDeleteCascade(void)
     CHECK(addReply(a, c) == 1);
     CHECK(addReply(r2, d) == 1);
 
-    /* 删除叶子节点 */
     CHECK(deleteCommentFromSystem(&system, 4) == 1);
     CHECK(findCommentInSystem(&system, 4) == NULL);
     CHECK(r1->childCount == 1);
     CHECK(countTotalComments(&system) == 5);
     CHECK(system.rootCount == 2);
 
-    /* 删除带子树的非主评论，应该级联删除 c */
     CHECK(deleteCommentFromSystem(&system, 3) == 1);
     CHECK(findCommentInSystem(&system, 3) == NULL);
     CHECK(findCommentInSystem(&system, 5) == NULL);
@@ -325,7 +313,6 @@ static void testDeleteCascade(void)
     CHECK(countTotalComments(&system) == 3);
     CHECK(system.rootCount == 2);
 
-    /* 删除主评论，应从 rootComments 中移除并级联删除其 d */
     CHECK(deleteCommentFromSystem(&system, 1) == 1);
     CHECK(system.rootCount == 1);
     CHECK(system.rootComments[0] == r2);
